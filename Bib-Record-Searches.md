@@ -1,3 +1,179 @@
+## Find Bib and item information for situations where there are multiple items in the same shelf location (2019-03-14)
+```sql
+set statement_timeout to 3600000; commit
+;
+
+DROP TABLE IF EXISTS temp_map_item_type;
+CREATE TEMP TABLE temp_map_item_type AS
+SELECT
+p.code_num as code,
+n.name as name
+
+FROM
+sierra_view.itype_property as p
+
+JOIN
+sierra_view.itype_property_name as n
+ON
+  n.itype_property_id = p.id
+
+ORDER BY
+code
+;
+
+
+CREATE INDEX temp_map_item_type_code ON temp_map_item_type(code)
+;
+
+
+DROP TABLE IF EXISTS temp_items;
+CREATE TEMP TABLE temp_items AS (
+	SELECT
+	l.bib_record_id,
+	COUNT(l.bib_record_id) as count_items
+	
+	FROM
+	sierra_view.item_record as i
+
+	JOIN
+	sierra_view.bib_record_item_record_link as l
+	ON
+	  l.item_record_id = i.record_id
+
+	WHERE
+	i.location_code IN (
+		'2ea',
+		'2ga',
+		'2sa',
+		'3aa',
+		'3la',
+		'3ha',
+		'3ea',
+		'3ga'
+	)
+	AND i.item_status_code IN (
+		'-',
+		'o',
+		'r',
+		't',
+		'!'
+	)
+
+	GROUP BY
+	l.bib_record_id
+
+	HAVING
+	COUNT(l.bib_record_id) > 1
+)
+;
+
+
+CREATE INDEX temp_items_bib_record_id ON temp_items (bib_record_id);
+
+-- Bib Record #, Call #, Vol, Author, Title, Barcode, I Type, Shelf Location, Due Date, Status.
+DROP TABLE IF EXISTS temp_shelflist_output;
+CREATE TEMP TABLE temp_shelflist_output AS
+SELECT
+(
+	SELECT
+	r.record_type_code || r.record_num || 'a'
+	FROM
+	sierra_view.record_metadata as r
+	WHERE
+	r.id = t.bib_record_id
+	LIMIT 1
+) as bib_record_num,
+i.location_code,
+ip.call_number_norm,
+-- volume statement is on the item record... if there is one
+(
+	SELECT
+	v.field_content
+	FROM
+	sierra_view.varfield as v
+	WHERE
+	v.record_id = l.item_record_id
+	AND v.varfield_type_code = 'v'
+	ORDER BY
+	v.occ_num
+	LIMIT 1
+) as vol_item,
+p.best_author,
+p.best_title,
+ip.barcode,
+
+(
+	SELECT
+	tt.name
+
+	FROM
+	temp_map_item_type as tt
+
+	WHERE
+	tt.code = i.itype_code_num
+
+) as item_type,
+(
+	SELECT
+	c.due_gmt::date
+	FROM
+	sierra_view.checkout as c
+	WHERE
+	c.item_record_id = l.item_record_id
+
+) as due_date,
+i.item_status_code
+
+FROM
+temp_items as t
+
+JOIN
+sierra_view.bib_record_property as p
+ON
+  p.bib_record_id = t.bib_record_id
+
+JOIN
+sierra_view.bib_record_item_record_link as l
+ON
+  l.bib_record_id = t.bib_record_id
+
+JOIN
+sierra_view.item_record_property as ip
+ON
+  ip.item_record_id = l.item_record_id
+
+JOIN
+sierra_view.item_record as i
+ON
+  i.record_id = l.item_record_id
+
+WHERE
+i.location_code IN (
+	'2ea',
+	'2ga',
+	'2sa',
+	'3aa',
+	'3la',
+	'3ha',
+	'3ea',
+	'3ga'
+)
+
+ORDER BY
+-- bib_record_num,
+location_code,
+call_number_norm,
+vol_item
+;
+
+
+SELECT
+*
+FROM
+temp_shelflist_output
+;
+```
+
 ## Find record numbers where multiple 001 fields exist
 ```sql
 WITH multi_001_field AS (
