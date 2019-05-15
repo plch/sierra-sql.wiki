@@ -1,8 +1,5 @@
 ## Find Bib and item information for situations where there are multiple items in the same shelf location (2019-03-14)
 ```sql
-set statement_timeout to 3600000; commit
-;
-
 DROP TABLE IF EXISTS temp_map_item_type;
 CREATE TEMP TABLE temp_map_item_type AS
 SELECT
@@ -41,6 +38,12 @@ CREATE TEMP TABLE temp_items AS (
 	  l.item_record_id = i.record_id
 
 	WHERE
+	-- 
+	-- 
+	-- l.bib_record_id = 420907839516
+	-- AND 
+	--
+	--
 	i.location_code IN (
 		'2ea',
 		'2ga',
@@ -85,17 +88,39 @@ SELECT
 ) as bib_record_num,
 i.location_code,
 ip.call_number_norm,
--- volume statement is on the item record... if there is one
+trim((
+	SELECT
+	regexp_replace(trim(v_bib_call.field_content), '(\|[a-z]{1})', ' ', 'ig') -- get the call number strip the subfield indicators
+	FROM
+	sierra_view.varfield as v_bib_call
+	WHERE
+	v_bib_call.record_id = t.bib_record_id
+	AND v_bib_call.varfield_type_code = 'c'
+	ORDER BY
+	v_bib_call.occ_num
+	LIMIT 1
+)) as call_number_bib,
+
+-- volume record statement is linked to the item record
 (
 	SELECT
-	v.field_content
+	v_vol.field_content
+
 	FROM
-	sierra_view.varfield as v
+	sierra_view.volume_record_item_record_link as lv
+
+	JOIN
+	sierra_view.varfield as v_vol
+	ON
+	  v_vol.record_id = lv.volume_record_id
+	  AND v_vol.varfield_type_code = 'v'
+	
 	WHERE
-	v.record_id = l.item_record_id
-	AND v.varfield_type_code = 'v'
+	lv.item_record_id = l.item_record_id
+
 	ORDER BY
-	v.occ_num
+	v_vol.occ_num
+
 	LIMIT 1
 ) as vol_item,
 p.best_author,
@@ -163,14 +188,17 @@ ORDER BY
 -- bib_record_num,
 location_code,
 call_number_norm,
+call_number_bib,
 vol_item
 ;
+
 
 
 SELECT
 *
 FROM
 temp_shelflist_output
+-- LIMIT 100
 ;
 ```
 
