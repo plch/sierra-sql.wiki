@@ -1,3 +1,32 @@
+# find under 18 patrons (at the time their record was created) having unlimited card types. Group them by home library location and count them.
+```sql
+SELECT
+p.home_library_code,
+COUNT(*)
+
+FROM
+sierra_view.patron_record as p
+
+JOIN
+sierra_view.record_metadata as r
+ON
+  r.id = p.record_id
+
+WHERE
+r.campus_code = ''
+-- unlimited card type
+AND p.ptype_code = 0
+-- between February 2016 - April 2019
+AND r.creation_date_gmt::date >= '2016-02-01'::date
+AND r.creation_date_gmt::date < '2019-05-01'::date
+-- at patron record creation date AGE is under 18 years
+AND ( AGE(p.birth_date_gmt) - AGE(r.creation_date_gmt) ) < INTERVAL '18 years'
+
+GROUP BY
+p.home_library_code
+```
+
+
 # Export for "Contactable by Foundation"
 ```sql
 SELECT
