@@ -1,7 +1,10 @@
 ![PLCH_Logo_Horizontal_Red.png](https://raw.githubusercontent.com/plch/brand-and-logos/master/PLCH_Logo_Horizontal_Red.png "PLCH")
 # General Tips for the sierra-db
 
-* To get record numbers--for use in the Sierra Desktop Application import record numbers feature for example, we can join the table ```sierra_view.record_metadata```, appending the columns (and extra checkdigit character, ‘a’) ```sierra_view.record_type_code || sierra_view.record_number || ‘a’```
+## To get record numbers
+(for use in the Sierra Desktop Application)
+
+import record numbers feature for example, we can join the table ```sierra_view.record_metadata```, appending the columns (and extra checkdigit character, ‘a’) ```sierra_view.record_type_code || sierra_view.record_number || ‘a’```
 
 Example:
 ```sql
@@ -27,7 +30,55 @@ p1234570a
 p1234571a
 ```
 
-* Picking the correct primary / foreign keys for joins can be tricky.
+### Generate check digit
+
+If the 'a' character isn't doing it for you, you can use the following code to generate the check digit as outlined in the Sierra documentation: https://techdocs.iii.com/sierrahelp/Default.htm#sril/sril_records_numbers.html?Highlight=check%20digit
+
+```sql
+CREATE OR REPLACE FUNCTION pg_temp.rec2check(rec_num INTEGER) RETURNS CHAR as $$
+DECLARE
+	a TEXT[];
+	counter INTEGER;
+	agg_sum INTEGER;
+BEGIN
+	SELECT regexp_split_to_array($1::VARCHAR, '') INTO a;
+	-- counter is what we're multiplying by
+	counter := 2;
+	agg_sum := 0;
+	FOR i IN REVERSE array_length(a, 1)..1 LOOP
+		agg_sum := agg_sum + (a[i]::INTEGER * counter);
+		counter := counter + 1;
+	END LOOP;
+
+	IF (agg_sum % 11) = 10 THEN
+		RETURN 'x';
+	ELSE
+		RETURN agg_sum % 11;
+	END IF;
+
+END;
+$$ LANGUAGE plpgsql;
+
+
+-- CHECK EXAMPLE #1
+-- https://techdocs.iii.com/sierrahelp/Default.htm#sril/sril_records_numbers.html?Highlight=check%20digit
+-- the check digit from the example record number of "1024364" is "1"
+-- SELECT 
+-- pg_temp.rec2check(1024364)
+-- ;
+
+
+-- CHECK EXAMPLE #2
+SELECT
+r.record_type_code || r.record_num || pg_temp.rec2check(r.record_num) as record_num
+FROM
+sierra_view.record_metadata as r
+WHERE
+r.record_type_code || r.campus_code = 'b'
+LIMIT 100;
+```
+
+## Picking the correct primary / foreign keys for joins can be tricky.
     * Make sure you carefully examine the sierra DNA documentation 
     * ```id``` generally is the primary key, as it is in ```sierra_view.record_metadata```. This means that it'll appear in other tables. For example, it might appear as 
 
