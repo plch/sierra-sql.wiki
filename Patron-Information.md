@@ -1,3 +1,51 @@
+# find patron emails from a given list of barcodes:
+```sql
+DROP TABLE IF EXISTS temp_barcodes;
+CREATE TEMP TABLE temp_barcodes (
+	id SERIAL NOT NULL,
+	barcode VARCHAR(300)
+);
+
+INSERT INTO temp_barcodes (barcode) VALUES
+-- one way to generate these lines from a spreadsheet:
+-- use this function (assuming the barcode is in column A:
+-- =CONCATENATE("(","""","b",A1,"""","),")
+-- and then fill that function down in the spreadsheet, 
+-- and then simply cut and paste below:
+('bSR123'),
+('bSR124')
+;
+---
+
+SELECT
+t.*,
+(
+	SELECT
+	v.field_content
+	FROM
+	sierra_view.varfield as v
+
+	WHERE
+	v.varfield_type_code = 'z'
+	AND v.record_id = e.record_id
+
+	ORDER BY
+	v.occ_num
+
+	LIMIT 1
+) as first_listed_email
+
+FROM
+temp_barcodes as t
+
+LEFT OUTER JOIN
+sierra_view.phrase_entry as e
+ON
+  (e.index_tag || e.index_entry) = LOWER(t.barcode)
+;
+```
+
+
 # find under 18 patrons (at the time their record was created) having unlimited card types. Group them by home library location and count them.
 ```sql
 SELECT
