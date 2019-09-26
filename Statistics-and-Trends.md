@@ -1,3 +1,128 @@
+# Collection Age (publication date)
+Average, minimum, and maximum ages by publication date by item type, and location and branch
+```sql
+-- gather some info about our locations and the branch
+DROP TABLE IF EXISTS temp_location_info
+;
+
+CREATE TEMP TABLE temp_location_info AS
+SELECT
+loc.code as location_code,
+loc.is_public,
+loc.is_requestable,
+b.code_num,
+n.name as branch_name
+
+FROM
+sierra_view.location as loc
+
+JOIN
+sierra_view.branch_name as n
+ON
+  n.branch_id = loc.branch_code_num
+
+JOIN
+sierra_view.branch as b
+ON
+  b.id = n.branch_id
+
+WHERE
+b.address != ''
+AND n.name NOT IN (
+-- 	'Outreach Services',
+	'Virtual Library'
+)
+;
+
+
+-- gather item info...
+DROP TABLE IF EXISTS temp_item_info;
+
+CREATE TEMP TABLE temp_item_info AS
+SELECT
+i.record_id,
+i.item_status_code,
+i.itype_code_num,
+t.name as itype_code_name,
+i.location_code,
+i.is_suppressed,
+i.is_available_at_library,
+c.due_gmt,
+i.checkout_total,
+i.last_year_to_date_checkout_total,
+i.year_to_date_checkout_total,
+i.last_checkout_gmt,
+p.bib_level_code,
+p.material_code,
+to_timestamp(p.publish_year::varchar, 'YYYY') as publish_year,
+p.publish_year as publish_year_int
+
+FROM
+sierra_view.item_record as i
+
+JOIN
+sierra_view.itype_property_myuser as t
+ON
+  t.code = i.itype_code_num
+
+JOIN
+sierra_view.bib_record_item_record_link as l
+ON
+  l.item_record_id = i.record_id
+
+JOIN
+sierra_view.bib_record_property as p
+ON
+  p.bib_record_id = l.bib_record_id
+
+LEFT OUTER JOIN
+sierra_view.checkout as c
+ON
+  c.item_record_id = i.record_id
+;
+
+
+CREATE INDEX temp_location_info_location_code_idx ON temp_location_info (location_code)
+;
+
+CREATE INDEX temp_item_info_location_code_idx ON temp_item_info (location_code)
+;
+
+CREATE INDEX temp_item_info_itype_code_idx ON temp_item_info (itype_code_name)
+;
+
+
+-- get some example info about itypes and age ...
+SELECT
+t.itype_code_name,
+t.location_code,
+l.branch_name,
+AVG(AGE(t.publish_year)) as avg_age_pub_year,
+MIN(AGE(t.publish_year)) as min_age_pub_year,
+MAX(AGE(t.publish_year)) as max_age_pub_year,
+COUNT(*) as item_count
+
+FROM
+temp_item_info as t
+
+JOIN
+temp_location_info as l
+ON
+  l.location_code = t.location_code
+
+WHERE
+l.branch_name = 'Main Library'
+
+GROUP BY
+t.itype_code_name,
+t.location_code,
+l.branch_name
+
+ORDER BY
+t.itype_code_name
+```
+
+
 # Items From Main "Long Tail"
 Counts of items from main (grouped by publication year) that have not circulated, have circulated more than 2 years ago, or have more recently circulated (less than or equal to 2 years ago).
 ```sql
