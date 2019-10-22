@@ -1,4 +1,4 @@
-# count number of patron selfcheck sessions (broken down by hour)
+# count number of patron selfcheck sessions (grouped by patron and timestamp truncated to hour and then counted by statistic_group)
 ```sql
 WITH selfcheck_statgroups AS (
 SELECT
