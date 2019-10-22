@@ -1,3 +1,58 @@
+# count number of patron selfcheck sessions (broken down by hour)
+```sql
+WITH selfcheck_statgroups AS (
+SELECT
+*
+FROM
+sierra_view.statistic_group_myuser
+
+where
+name ~* '^.*schk[0-9]{1,}'
+
+ORDER BY
+location_code,
+name
+)
+
+SELECT
+s.*,
+(
+	WITH patron_hour_counts AS (
+	SELECT
+	date_trunc('hour', c.transaction_gmt) as hour,
+	c.patron_record_id
+
+	-- , COUNT(*)
+
+	FROM
+	sierra_view.circ_trans as c
+	where
+	c.stat_group_code_num = s.code
+
+	GROUP BY
+	hour,
+	c.patron_record_id
+
+	-- ORDER BY
+	-- c.id
+	)
+
+	SELECT COUNT(*) FROM patron_hour_counts
+)
+FROM
+selfcheck_statgroups as s
+
+-- JOIN
+-- sierra_view.circ_trans as c
+-- ON
+--   c.stat_group_code_num = s.code
+-- 
+-- 
+-- LIMIT 100
+;
+```
+
+
 # find patron emails from a given list of barcodes:
 ```sql
 DROP TABLE IF EXISTS temp_barcodes;
