@@ -1,3 +1,67 @@
+## Find bib records that have 1 item that is in location `1pacx` and has another item in location ending in `ac` that is also missing
+```sql
+WITH bibs_1pacx AS (
+	SELECT
+	DISTINCT l.bib_record_id
+
+	FROM
+	sierra_view.item_record as i
+
+	JOIN
+	sierra_view.bib_record_item_record_link as l
+	ON
+	  l.item_record_id = i.record_id
+
+	WHERE
+	i.location_code = '1pacx'
+)
+
+SELECT
+-- b.bib_record_id as bib_record_id,
+(
+	SELECT
+	r.record_type_code || r.record_num || 'a'
+
+	FROM
+	sierra_view.record_metadata as r
+
+	WHERE
+	r.id = b.bib_record_id
+
+	LIMIT 1
+) as bib_record_num, 
+(
+	SELECT
+	p.best_title
+	FROM
+	sierra_view.bib_record_property as p
+	WHERE
+	p.bib_record_id = b.bib_record_id
+) as best_title,
+COUNT(i.record_id) as count_end_ac_missing
+
+FROM
+bibs_1pacx as b
+
+JOIN
+sierra_view.bib_record_item_record_link as l
+ON
+  l.bib_record_id = b.bib_record_id
+
+JOIN
+sierra_view.item_record as i
+ON
+  i.record_id = l.item_record_id
+
+WHERE
+i.location_code ~* '^.*ac$'
+AND i.item_status_code = 'm'
+
+GROUP BY
+b.bib_record_id
+```
+
+
 ## Find Bib and item information for situations where there are multiple items in the same shelf location (2019-03-14)
 ```sql
 DROP TABLE IF EXISTS temp_map_item_type;
