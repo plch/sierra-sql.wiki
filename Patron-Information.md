@@ -1,3 +1,110 @@
+# report on what fines would be purged based on a 5 year span
+```sql
+SELECT
+'p' || r.record_num || 'a' as patron_record_num,
+-- removing barcode unless we really need it
+-- (
+-- 	SELECT
+-- 	e.index_entry as barcode
+-- 	from sierra_view.phrase_entry as e
+-- 
+-- 	WHERE
+-- 	e.record_id = r.id
+-- 	AND e.index_tag || e.varfield_type_code = 'bb'
+-- 
+-- 	ORDER BY
+-- 	e.occurrence asc
+-- 
+-- 	LIMIT 1
+-- ) as barcode,
+p.owed_amt as current_owed_amt,
+-- may or may not want to flag occurrences where the computed amount is different than the owed_amt on the patron record
+-- (
+-- 	SELECT
+-- 	CASE 
+-- 		WHEN SUM( (f.item_charge_amt + f.processing_fee_amt + billing_fee_amt) - f.paid_amt ) = p.owed_amt
+-- 		THEN true
+-- 
+-- 		ELSE false
+-- 	END
+-- 
+-- 	FROM
+-- 	sierra_view.fine as f
+-- 
+-- 	WHERE
+-- 	f.patron_record_id = p.record_id
+-- 
+-- 	GROUP BY
+-- 	f.patron_record_id
+-- ) AS computed_equal_current,
+(
+	SELECT
+	SUM( (f.item_charge_amt + f.processing_fee_amt + billing_fee_amt) - f.paid_amt )
+	FROM
+	sierra_view.fine as f
+	WHERE
+	-- the date of the statute of limitations fines we're looking for
+	f.assessed_gmt <= date_trunc('day', (NOW() - INTERVAL '5 years') )
+	AND f.patron_record_id = p.record_id
+	GROUP BY
+	f.patron_record_id
+) AS sum_prev_statue_lim_date,
+-- compute the amount after the purge
+(	
+	p.owed_amt - (
+		SELECT
+		SUM( (f.item_charge_amt + f.processing_fee_amt + billing_fee_amt) - f.paid_amt )
+		FROM
+		sierra_view.fine as f
+		WHERE
+		-- the date of the statute of limitations fines we're looking for (5 years prior to today's date)
+		f.assessed_gmt <= date_trunc('day', (NOW() - INTERVAL '5 years') )
+		AND f.patron_record_id = p.record_id
+		GROUP BY
+		f.patron_record_id
+	)
+) as post_purge_owed_amt,
+date_trunc('day',p.expiration_date_gmt)::date as expiration_date,
+date_trunc('day',p.activity_gmt)::date as activity,
+(
+	SELECT
+	date_trunc('day', f.assessed_gmt)::date
+	FROM
+	sierra_view.fine as f
+	WHERE
+	f.patron_record_id = p.record_id
+	ORDER BY
+	f.assessed_gmt ASC
+	LIMIT
+	1
+) as first_assessed_fine_date
+FROM
+sierra_view.record_metadata as r
+JOIN
+sierra_view.patron_record as p
+ON
+  r.id = p.record_id
+WHERE
+r.deletion_date_gmt is null
+AND r.campus_code = ''
+-- AND p.expiration_date_gmt >= '2017-06-09'
+AND r.id IN (
+	SELECT
+	f.patron_record_id
+	FROM
+	sierra_view.fine as f
+	WHERE
+	-- the date of the statute of limitations fines we're looking for
+	f.assessed_gmt <= date_trunc('day', (NOW() - INTERVAL '5 years') )
+	GROUP BY
+	f.patron_record_id
+)
+ORDER BY
+p.owed_amt,
+first_assessed_fine_date
+```
+
+
 # count number of patron selfcheck sessions (grouped by patron and timestamp truncated to hour and then counted by statistic_group)
 ```sql
 WITH selfcheck_statgroups AS (
