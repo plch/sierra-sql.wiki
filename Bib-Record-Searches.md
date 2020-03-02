@@ -1,3 +1,84 @@
+## Bibs, and attached records info(cases where > 1000 items attached to a bib)
+```sql
+﻿WITH search_bibs as (
+SELECT
+l.bib_record_id,
+COUNT(*) as count
+FROM
+sierra_view.bib_record_item_record_link as l
+GROUP BY
+l.bib_record_id
+HAVING
+COUNT(*) > 1000
+)
+
+
+SELECT
+r.record_type_code || r.record_num || 'a' as record_num,
+(
+	select
+	p.best_title
+	from
+	sierra_view.bib_record_property as p
+	where
+	p.bib_record_id = r.id
+	limit 1
+) as best_title,
+
+
+v.field_content as vol_stmnt,
+(
+	select
+	count(*)
+	from
+	sierra_view.volume_record_item_record_link as l
+	WHERE
+	l.volume_record_id = v.record_id
+) as item_count,
+
+(
+	select
+	string_agg(i.record_type_code || i.record_num || 'a' , ', ')
+	from
+	sierra_view.volume_record_item_record_link as l
+	
+	join
+	sierra_view.record_metadata as i
+	ON
+	  i.id = l.item_record_id
+
+	WHERE
+	l.volume_record_id = v.record_id
+) as item_record_list
+
+
+FROM
+search_bibs
+
+
+JOIN
+sierra_view.record_metadata as r
+ON
+  r.id = search_bibs.bib_record_id
+
+
+LEFT OUTER JOIN
+sierra_view.bib_record_volume_record_link as l
+ON
+  l.bib_record_id = r.id
+  
+LEFT OUTER JOIN
+sierra_view.varfield as v
+ON
+  v.record_id = l.volume_record_id
+
+
+order by
+search_bibs.count desc,
+vol_stmnt
+```
+
+
 ## Find bib records that have 1 item that is in location `1pacx` and has another item in location ending in `ac` that is also missing
 ```sql
 WITH bibs_1pacx AS (
