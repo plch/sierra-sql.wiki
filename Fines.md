@@ -1,6 +1,51 @@
 # Fines
 
-# Fines paid by date
+## Patrons with fines over $10
+```sql
+with patron_owed_amt as (
+
+	select
+	p.record_id as patron_record_id,
+	p.ptype_code,
+	p.owed_amt,
+	(
+		select
+		SUM( (f.item_charge_amt + f.billing_fee_amt + f.processing_fee_amt) - f.paid_amt) as fine_sum
+		from
+		sierra_view.fine as f
+		where
+		-- charge code 2 = overdue
+		f.patron_record_id = p.record_id
+		and f.charge_code = '2'
+	) as overdue_amt
+
+	from
+	sierra_view.patron_record as p
+
+	where
+	p.owed_amt >= 10.00::numeric
+	and date(p.expiration_date_gmt) >= date(now())
+
+	-- limit 100
+)
+
+select
+patron_record_id,
+ptype_code,
+owed_amt::money,
+overdue_amt::money,
+(owed_amt - overdue_amt)::money as cleared_overdue_result,
+case
+	when (owed_amt - overdue_amt) < 10.00::numeric then TRUE
+	else FALSE
+end as cleared_overdue_now_under_limit
+
+from
+patron_owed_amt
+```
+
+
+## Fines paid by date
 ```sql
 SELECT
 f.fine_assessed_date_gmt::date as "Date Assessed",
