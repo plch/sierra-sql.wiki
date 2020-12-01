@@ -1,4 +1,4 @@
-# Aggregated Circulation transactions by month ...
+# Aggregated Circulation transactions by month
 
 This is a query to compile monthly stats concerning physical circulation.
 
