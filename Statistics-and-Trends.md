@@ -3,11 +3,6 @@
 This is a query to compile monthly stats concerning physical circulation.
 
 ```sql
--- first import the weekly circ_trans data into an sqlite database
--- next adjust the date range
--- export the data into another .csv
-
--- NOTE: date range is calendar week ... NOT ISO WEEK
 
 with id_range as (
 	select
