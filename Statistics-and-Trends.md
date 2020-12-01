@@ -1,3 +1,58 @@
+# Aggregated Circulation transactions by month ...
+
+This is a query to compile monthly stats concerning physical circulation.
+
+```sql
+-- first import the weekly circ_trans data into an sqlite database
+-- next adjust the date range
+-- export the data into another .csv
+
+-- NOTE: date range is calendar week ... NOT ISO WEEK
+
+with id_range as (
+	select
+	min(c.id) as min_id,
+	max(c.id) as max_id
+
+	from
+	sierra_view.circ_trans as c
+
+	where
+	-- place the date range here --V
+	c.transaction_gmt >= '2020-11-01'
+	and c.transaction_gmt < '2020-12-01'
+	-- don't look at checkin transactions for this ... since they can be ... off
+	and op_code != 'i'
+)
+
+select
+c.stat_group_code_num,
+c.itype_code_num,
+c.op_code,
+c.ptype_code,
+c.loanrule_code_num,
+c.item_location_code,
+count(*) as count
+
+from
+id_range as ir,
+sierra_view.circ_trans as c
+
+where
+c.id >= ir.min_id
+and c.id <= ir.max_id
+
+group by
+c.stat_group_code_num,
+c.itype_code_num,
+c.op_code,
+c.ptype_code,
+c.loanrule_code_num,
+c.item_location_code
+
+```
+
+
 # Collection Age (publication date)
 Average, minimum, and maximum ages by publication date by item type, and location and branch
 ```sql
