@@ -1,3 +1,52 @@
+## Find counts of tags for a given range of marc tags
+```sql
+SELECT
+v.marc_tag,
+count(v.id) AS count_tags
+FROM 
+sierra_view.record_metadata AS rm
+JOIN sierra_view.bib_record AS br ON br.record_id = rm.id
+JOIN sierra_view.varfield AS v ON v.record_id = rm.id 
+WHERE 
+rm.record_type_code = 'b' -- limits to bib records
+AND rm.campus_code = '' -- filters out virtual records
+AND br.cataloging_date_gmt IS NOT NULL -- this is handy if you want to not look at records that haven't been cataloged yet
+AND v.marc_tag ~* '^9.*$' -- REGEX to match 9xx tags only 
+GROUP BY 1
+ORDER BY 2 DESC
+```
+
+produces this type of output ...
+```text
+|marc_tag|count_tags|
+|--------|----------|
+|959     |4,741,159 |
+|944     |1,522,855 |
+|941     |1,522,736 |
+|994     |600,379   |
+|957     |41,660    |
+|955     |26,647    |
+|936     |6,106     |
+|946     |6,103     |
+|987     |536       |
+|956     |120       |
+|999     |56        |
+|995     |6         |
+|958     |5         |
+|950     |5         |
+|929     |4         |
+|985     |3         |
+|965     |2         |
+|967     |2         |
+|954     |2         |
+|989     |1         |
+|99      |1         |
+|969     |1         |
+|947     |1         |
+|925     |1         |
+```
+
+
 ## Bib records that are un-suppressed where ALL attached items are suppressed
 ```sql
 -- Find a list of unsuppressed bib record numbers where ALL attached items are suppressed
