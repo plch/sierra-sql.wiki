@@ -1,3 +1,123 @@
+# Matching Checkin Circulation Transactions to their Checkout Counterpart
+
+This turns out to be more tricky than it really should be. TLDR; moar circulation transaction data!
+
+Ideally, the circ_trans table _should_ also record a `checkout_id` value that either links it to a current checkout, or identifies the transaction (and subsequent related transactions--e.g. renewals) as all being linked from the initial circulation transaction. Since we don't have that we have to first find checkins, and then look backwards in the circulation transaction for a matching checkout (by searching in the table on patron record id and item record id having a `circ_trans.id` value less than that of the checkin). The other thing that can throw this off is "backdated" transactions. The behavior of backdated transactions is described in the manual (https://documentation.iii.com/sierrahelp/Default.htm#sgcir) and in more detail in this failed idea lab post (https://idealab.iii.com/alwaysopen/Page/ViewIdea?ideaid=16313).
+
+```sql
+WITH checkin_data AS (
+	SELECT 
+	id,
+	transaction_gmt,
+	transaction_gmt :: time AS transaction_time, -- backdates all occurr at 4AM, and are reported with a transaction date for the backdate ...
+	                                             -- so we may want to deal with that by adjusting the date (maybe)
+	                                             -- https://documentation.iii.com/sierrahelp/Default.htm#sgcir/sgcir_chkin_backdateatchkin.html
+	CASE transaction_gmt :: time
+		WHEN '04:00:00' THEN TRUE 
+		ELSE FALSE 
+	END AS is_backdate_checkin,	
+	application_name,
+	source_code,
+	op_code,
+	patron_record_id,
+	item_record_id,
+	volume_record_id,	
+	bib_record_id,
+	stat_group_code_num,
+	due_date_gmt,
+	count_type_code_num,
+	itype_code_num,	
+	icode1,
+	icode2,
+	item_location_code,
+	item_agency_code_num,
+	ptype_code,
+	pcode1,	
+	pcode2,
+	pcode3,
+	pcode4,
+	patron_home_library_code,
+	patron_agency_code_num,
+	loanrule_code_num,
+	(
+		-- find the previous checkout id for the patron record and item record
+		SELECT 
+		max(c.id)
+		FROM
+		sierra_view.circ_trans AS c
+		WHERE 
+		c.id < ct.id
+		AND c.op_code = 'o'
+		AND c.patron_record_id = ct.patron_record_id 
+		AND c.item_record_id = ct.item_record_id 
+	) AS prev_checkout_id
+	FROM 
+	sierra_view.circ_trans AS ct 
+	WHERE 
+	ct.op_code = 'i'
+	AND ct.ptype_code :: integer < 196 -- you may want to add other filters here...
+)
+SELECT 
+id, 
+prev_checkout_id,
+(
+	SELECT 
+	jsonb_agg(ct2.op_code ORDER BY ct2.id)
+	FROM
+  sierra_view.circ_trans AS ct2 
+  WHERE 
+  ct2.id > ct.prev_checkout_id
+  AND ct2.id < ct.id 
+  AND ct2.patron_record_id = ct.patron_record_id 
+  AND ct2.item_record_id = ct.item_record_id 
+) AS transaction_types_between, -- NOTE that it's possible that there's an 'f' value in here... 
+                                -- the "filled hold" transaction type may or may not occurr before the "checkout" transaction type
+transaction_gmt AS checkin_transaction_gmt,
+(
+	SELECT 
+	transaction_gmt 
+	FROM 
+	sierra_view.circ_trans AS ct3 
+	WHERE 
+	ct3.id = ct.prev_checkout_id
+) AS checkout_transaction_gmt,
+(
+	EXTRACT('days' FROM (transaction_gmt - (SELECT transaction_gmt FROM sierra_view.circ_trans AS ct3 WHERE ct3.id = ct.prev_checkout_id)))
+) :: INTEGER AS checkout_durration_days,
+CASE 
+	WHEN EXTRACT(days FROM transaction_gmt - due_date_gmt) :: INTEGER > 0 THEN EXTRACT(days FROM transaction_gmt - due_date_gmt) :: INTEGER
+	ELSE NULL
+END AS days_overdue,
+--EXTRACT(days FROM transaction_gmt - due_date_gmt) :: INTEGER AS days_overdue,
+is_backdate_checkin,
+application_name, 
+source_code, 
+op_code, 
+patron_record_id, 
+item_record_id, 
+volume_record_id, 
+bib_record_id, 
+stat_group_code_num, 
+due_date_gmt, 
+count_type_code_num, 
+itype_code_num, 
+icode1, 
+icode2, 
+item_location_code, 
+item_agency_code_num, 
+ptype_code, 
+pcode1, 
+pcode2, 
+pcode3, 
+pcode4, 
+patron_home_library_code, 
+patron_agency_code_num, 
+loanrule_code_num
+FROM 
+checkin_data AS ct
+```
+
+
 # Holds for a title over a time interval
 ```sql
 -- grab the transaction data for the title we want to look at
