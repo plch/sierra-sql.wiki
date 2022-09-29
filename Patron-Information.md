@@ -1,3 +1,43 @@
+# find patron record info for patrons who have names that have been entered in all caps
+```sql
+SELECT 
+	pr.home_library_code ,
+	pr.ptype_code ,
+	rm.record_num ,
+	(
+		SELECT 
+			json_agg(
+				v.field_content ORDER BY v.occ_num 
+			)
+		FROM
+			sierra_view.varfield AS v
+		WHERE 
+			v.record_id = prf.patron_record_id 
+			AND v.varfield_type_code = 'b'	
+	) AS patron_record_barcodes,
+--	rm.id AS patron_record_id,
+	date(rm.creation_date_gmt) AS patron_record_creation_date ,
+	date(rm.record_last_updated_gmt) AS patron_record_last_update ,
+	date(pr.expiration_date_gmt) AS patron_record_expiration_date ,
+	prf.last_name ,
+	prf.first_name ,
+	prf.middle_name 
+FROM 
+	sierra_view.patron_record_fullname AS prf
+	JOIN sierra_view.record_metadata AS rm ON (rm.id = prf.patron_record_id AND rm.campus_code = '') 
+	JOIN sierra_view.patron_record AS pr ON pr.record_id = prf.patron_record_id
+WHERE 
+	(
+		last_name ~ '^[A-Z0-9]{1,}(\s|$)'
+		OR prf.first_name ~ '^[A-Z0-9]{2,}(\s|$)' -- CHANGE the {1,} to {2,} TO work with or without initials respectively 
+	)
+	AND pr.ptype_code :: INTEGER < 196
+ORDER BY 
+	1 ASC,
+	2 ASC,
+	5 DESC
+```
+
 # report on what fines would be purged based on a 5 year span
 ```sql
 SELECT
