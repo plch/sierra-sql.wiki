@@ -1,3 +1,44 @@
+# Finding unique items at a specific branch across the entire system
+```sql
+# this is a work in progress, but should get general enough data
+# ... change the branch_code_num to target the branch needed
+with bibs_unique_items as (
+	select 
+	rm.id as bib_record_id
+	from 
+	sierra_view.record_metadata as rm
+	join sierra_view.bib_record_item_record_link as l on l.bib_record_id = rm.id
+	join sierra_view.item_record ir on ir.record_id = l.item_record_id  
+	where
+	rm.record_type_code = 'b'
+	and rm.campus_code = ''
+	and ir.item_status_code = '-'
+	group by 1
+	having count(ir.id) = 1
+)
+select 
+(
+	select
+	'b' || rm.record_num || 'a'
+	from
+	sierra_view.record_metadata as rm
+	where
+	rm.id = b.bib_record_id
+) as bib_record_num,
+ir2.location_code, 
+p.call_number,
+p.barcode
+from 
+bibs_unique_items as b
+join sierra_view.bib_record_property as brp on brp.bib_record_id = b.bib_record_id
+join sierra_view.bib_record_item_record_link as l on l.bib_record_id = b.bib_record_id
+join sierra_view.item_record as ir2 on ir2.record_id = l.item_record_id 
+join sierra_view."location" as loc on loc.code = ir2.location_code 
+join sierra_view.item_record_property as p on p.item_record_id = ir2.record_id 
+where loc.branch_code_num = 9
+and item_status_code = '-'
+``` 
+
 # More granular "Claimed returned" search / report
 ```sql
 DROP TABLE IF EXISTS temp_claims_returned;
