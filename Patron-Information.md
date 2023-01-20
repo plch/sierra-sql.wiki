@@ -1,3 +1,56 @@
+# find counts of patrons created within the last year (2023-01-20)
+
+```sql
+SELECT 
+	to_char(rm.creation_date_gmt, 'YYYY') as patron_created_year, 
+	pr.ptype_code as ptype_code,
+	ppn.description as ptype_description, 
+	count(*) as count_patrons	
+FROM
+	sierra_view.record_metadata as rm 
+	JOIN sierra_view.patron_record pr on (
+		pr.record_id = rm.id
+		and pr.ptype_code <= 51
+	)
+	JOIN sierra_view.ptype_property as pp on pp.value = pr.ptype_code 
+	JOIN sierra_view.ptype_property_name as ppn on ppn.ptype_id = pp.id  
+WHERE 
+	rm.record_type_code = 'p'
+	and rm.campus_code = ''
+	and rm.creation_date_gmt >= '2022-01-01'
+	and rm.creation_date_gmt < '2023-01-01'
+	-- NOTE:
+	-- We may want to include expired cards? 
+	-- This would have the effect of increasing the count of "Online Registraion" cards
+	--and pr.expiration_date_gmt::date >= now()::date 
+GROUP BY 
+	1,2,3
+ORDER BY
+	4 desc
+```
+
+Output Example:
+
+|patron_created_year|ptype_code|ptype_description|count_patrons|
+|-------------------|----------|-----------------|-------------|
+|2022|0|Unlimited|21274|
+|2022|51|Online Registration|11229|
+|2022|1|Child Only (7 Items)|10106|
+|2022|2|Teen Only (7 Items)|3252|
+|2022|3|Adult Only (7 Items)|1688|
+|2022|10|Educator|883|
+|2022|7|Downloadables Only|859|
+|2022|5|Limited Juvenile Material Only|491|
+|2022|12|Outreach-NO Rating Sheet|206|
+|2022|6|Limited No Videos|86|
+|2022|15|Bookclub|64|
+|2022|32|Non-Resident Unlimited|49|
+|2022|41|Visitor Limited to Print Mat|16|
+|2022|30|Non-Resident Juv Mat Only|2|
+|2022|40|Visitor Juv Print Mat Only|1|
+|2022|50|Complimentary|1|
+
+
 # find patron record info for patrons who have names that have been entered in all caps
 ```sql
 SELECT 
