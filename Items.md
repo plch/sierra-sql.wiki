@@ -209,3 +209,108 @@ p.display_order
 ORDER BY
 p.display_order
 ```
+
+
+# Items in Repair Too Long
+
+```sql
+select
+  irm.record_num as item_record_num,
+  brm.record_num as bib_record_num,
+  irp.call_number_norm,
+  irp.barcode,
+  brp.best_author,
+  brp.best_title,
+  brp.publish_year,
+  ir.itype_code_num,
+  ipn."name" as itype_name,
+--  ir.location_code,
+--  locn.name as location_name,
+--  bn.name as branch_name,
+  ir.agency_code_num,
+  ir.is_suppressed,
+  my_loc.*
+from
+  -- item data
+  sierra_view.item_record as ir
+  join sierra_view.record_metadata as irm on irm.id = ir.record_id
+  join sierra_view.item_record_property as irp on irp.item_record_id = ir.record_id
+  join sierra_view.itype_property as itype_p on itype_p.code_num = ir.itype_code_num
+  join sierra_view.itype_property_name as ipn on ipn.itype_property_id = itype_p.id --
+  -- bib data
+  join sierra_view.bib_record_item_record_link as l on l.item_record_id = ir.record_id --	join sierra_view.bib_record as br
+  --		on br.record_id = l.bib_record_id
+  join sierra_view.record_metadata as brm on brm.id = l.bib_record_id
+  join sierra_view.bib_record_property as brp on brp.bib_record_id = l.bib_record_id --
+  -- location data
+  --	join sierra_view."location" as loc
+  --		on loc.code = ir.location_code
+  --	join sierra_view.location_name as locn
+  --		on locn.location_id = loc.id
+  --	join sierra_view.branch as b
+  --		on b.code_num = loc.branch_code_num
+  --	join sierra_view.branch_name as bn
+  --		on bn.branch_id = b.id
+  join (
+    -- https://github.com/plch/sierra-sql/wiki/Location#create-custom-sub-branch-names----useful-for-the-main-library-that-has
+    select
+      loc.code as location_code,
+      ln.name as location_name,
+      case
+        when loc.code in ('1') then 'Main Library - Cleanup'
+        when (
+          length(loc.code) > 1
+          and substr(loc.code, 1, 2) in ('4c', '1z', 'zz', 'yx')
+        ) then 'Main Library - Cleanup'
+        when (
+          length(loc.code) > 1
+          and substr(loc.code, 1, 2) in ('1h')
+        ) then 'Main Library - Homework Help'
+        when (
+          length(loc.code) > 1
+          and substr(loc.code, 1, 2) in ('3c', '3d', '3e', '3g')
+        ) then 'Main Library - Genealogy and Local History'
+        when (
+          length(loc.code) > 1
+          and substr(loc.code, 1, 2) in ('no')
+          and ln.name NOT LIKE '~%' -- filter out virtual locations
+        ) then 'Main Library - Unknown'
+        when (
+          length(loc.code) > 1
+          and substr(loc.code, 1, 2) in (
+            '1l',
+            '1c',
+            '1p',
+            '1f',
+            '2e',
+            '2g',
+            '2k',
+            '2m',
+            '2n',
+            '2r',
+            '2s',
+            '2t',
+            '3a',
+            '3h',
+            '3l',
+            '3r',
+            '4d'
+          )
+        ) then 'Main Library - Popular Library'
+        else bn.name
+      end as sub_branch_name,
+      loc.is_public,
+      loc.is_requestable
+    from
+      sierra_view."location" as loc
+      join sierra_view.location_name as ln on ln.location_id = loc.id
+      join sierra_view.branch as b on b.code_num = loc.branch_code_num
+      join sierra_view.branch_name as bn on bn.branch_id = b.id
+  ) as my_loc on my_loc.location_code = ir.location_code
+where
+  ir.item_status_code = 'r'
+  and irm.record_last_updated_gmt <= now() - interval '60 days'
+--order by
+--  branch_name asc,
+--  location_name asc
+```
