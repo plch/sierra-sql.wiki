@@ -1,4 +1,6 @@
-# Resolve a bib number from a hold (regardless of what type of hold it is. E.g. item-level, volume-level, bib-level)
+# Resolve a bib number from a hold 
+
+Find the bib id regardless of what type of hold it is. (e.g. item-level, volume-level, bib-level)
 
 ```sql
 with id_data as (
