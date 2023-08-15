@@ -1,3 +1,47 @@
+# Resolve a bib number from a hold (regardless of what type of hold it is. E.g. item-level, volume-level, bib-level)
+
+```sql
+with id_data as (
+	select 
+		h.id as hold_id,
+		h.patron_record_id,
+		(
+			select 
+			rm2.record_num 
+			from 
+				sierra_view.record_metadata as rm2
+			where 
+				rm2.id = h.patron_record_id 
+			limit 1
+		) as patron_record_num,
+		h.record_id,
+		rm.record_type_code,
+		rm.record_num,
+		coalesce(
+			brirl.bib_record_id,     -- bib_record_id from the item record link (if there is one)
+			brvrl.volume_record_id,  -- OR bib_record_id from the volume record link (")
+			h.record_id              -- OR bib_record_id from the hold (which, by process of elimination can only be the bib)
+		) as bib_record_id
+	from 
+		sierra_view."hold" as h
+		left outer join sierra_view.record_metadata rm on 
+			rm.id = h.record_id
+		left outer join sierra_view.bib_record_item_record_link brirl on (
+		    -- assume this is an item
+			brirl.item_record_id = h.record_id 
+		)
+		left outer join sierra_view.bib_record_volume_record_link brvrl on (
+			-- assume this is a volume record
+			brvrl.volume_record_id = h.record_id 
+		)
+)
+select 
+	*
+from 
+	id_data
+```
+
+
 ## Freaky-holds
 “Freaky” Holds
 Active holds criteria:
