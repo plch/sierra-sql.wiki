@@ -38,9 +38,22 @@ with id_data as (
 		)
 )
 select 
-	*
+	*,
+	(
+		select
+			rm.record_num 
+		from 
+			sierra_view.record_metadata as rm 
+		where 
+			rm.id = id_data.bib_record_id
+	) as bib_record_num,
+	brp.best_title,  -- now we can be sure that we have the bib to grab
+	brp.best_author, -- additional bib data as needed. 
+	brp.publish_year 
 from 
 	id_data
+	join sierra_view.bib_record_property as brp on 
+		brp.bib_record_id = id_data.bib_record_id
 ```
 
 
