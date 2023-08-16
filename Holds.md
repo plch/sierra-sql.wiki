@@ -1,3 +1,152 @@
+# Generate JSON data for hold data
+
+```sql
+with hold_data as (
+	select
+		h.id as hold_id,
+		extract(epoch from h.placed_gmt)::INTEGER as placed_ts_utc,
+		extract(epoch from h.on_holdshelf_gmt)::INTEGER as on_holdshelf_ts_utc,
+		extract(epoch from h.expires_gmt)::INTEGER as expires_ts_utc,
+		case h.status
+			when '0' then 'On hold'
+			when 'b' then 'Bib hold ready for pickup'
+			when 'j' then 'Volume hold ready for pickup'
+			when 'i' then 'Item hold ready for pickup'
+			when 't' then 'Bib, item, or volume in transit to pickup location'
+			else h.status
+		end as hold_status,
+		rmp.record_num as patron_record_num,
+		nullif(rmp.campus_code, '') as patron_campus_code,
+		rmb.record_num as bib_record_num,
+		nullif(rmb.campus_code, '') as bib_campus_code,
+		rmi.record_num as item_record_num,
+		rmv.record_num as vol_record_num,
+		json_build_object(
+			'record_on_hold', (rm.record_type_code || rm.record_num::text || 'a'),
+			'author_title', (
+				select 
+					coalesce(nullif(brp.best_author, '') || '/', '') ||
+					CASE 
+			    		WHEN length(brp.best_title) > 20 then trim(substring(brp.best_title FROM 1 FOR 17)) || '...'
+			    		ELSE brp.best_title
+					END
+				from
+					sierra_view.bib_record_property as brp
+				where 
+					brp.bib_record_id = rmb.id
+				limit 1				
+			),
+			'vol_stmt', (
+				select
+					v.field_content 
+				from 
+					sierra_view.varfield as v
+				where 
+					v.record_id = brvrl.volume_record_id 
+					and v.varfield_type_code = 'v'
+				order by
+					v.occ_num
+				limit 1
+			),
+			'bib_campus_code', rmb.campus_code,
+			'item_barcode', (
+				select 
+				irp.barcode 
+				from 
+				sierra_view.item_record_property as irp 
+				where 
+				irp.item_record_id = brirl.item_record_id
+			),
+			'patron_barcode', (
+				select 
+				v.field_content 
+				from 
+				sierra_view.varfield as v
+				where 
+				v.record_id = h.patron_record_id 
+				and v.varfield_type_code = 'b'
+				order by 
+				v.occ_num 
+				limit 1
+			), -- as patron_barcode1,
+			'patron_campus_code', rmp.campus_code,
+			'is_frozen',  is_frozen,
+			'delay_days', delay_days,
+			'location_code', location_code,
+			'expires_gmt', expires_gmt, 
+			--	status
+			'hold_status', case h.status
+				when '0' then 'On hold'
+				when 'b' then 'Bib hold ready for pickup'
+				when 'j' then 'Volume hold ready for pickup'
+				when 'i' then 'Item hold ready for pickup'
+				when 't' then 'Bib, item, or volume in transit to pickup location'
+				else h.status
+			end,
+			'is_ir', is_ir,
+			'pickup_location_code', pickup_location_code,
+			'is_ill', is_ill,
+			'note', note,
+			'ir_pickup_location_code', ir_pickup_location_code,
+			'ir_print_name', ir_print_name,
+			'ir_delivery_stop_name', ir_delivery_stop_name,
+			'is_ir_converted_request', is_ir_converted_request,
+			'patron_records_display_order', 'patron_records_display_order',
+			'records_display_order', records_display_order,
+			'on_holdshelf_gmt', on_holdshelf_gmt,
+			'expire_holdshelf_gmt', expire_holdshelf_gmt
+		) as hold_json_data
+	from 
+		sierra_view."hold" as h
+		join sierra_view.record_metadata as rm on
+			rm.id = h.record_id
+		left outer join sierra_view.bib_record_item_record_link as brirl on (
+		    -- assume this is an item
+			brirl.item_record_id = h.record_id
+		)
+		left outer join sierra_view.bib_record_volume_record_link as brvrl on (
+			-- assume this is a volume record
+			brvrl.volume_record_id = h.record_id
+		)
+		left outer join sierra_view.varfield v on (
+			v.record_id = brvrl.volume_record_id
+			and v.varfield_type_code = 'v'
+		)
+		left outer join sierra_view.record_metadata as rmb on (
+			rmb.id = coalesce (
+				brirl.bib_record_id,  -- is the record on hold an item?
+				brvrl.bib_record_id,  -- is the record on hold a volume?
+				h.record_id	          -- if neither, then it must be a bib on hold.
+			)
+		)
+		left outer join sierra_view.record_metadata as rmp on (
+			rmp.id = h.patron_record_id
+		)
+		left outer join sierra_view.record_metadata as rmi on (
+			rmi.id = brirl.item_record_id 
+		)
+		left outer join sierra_view.record_metadata as rmv on (
+			rmv.id = brvrl.volume_record_id
+		)
+)
+select 
+	hold_id,
+	placed_ts_utc,
+	on_holdshelf_ts_utc,
+	expires_ts_utc,
+	hold_status,
+	patron_record_num,
+	patron_campus_code,
+	bib_record_num,
+	bib_campus_code,
+	item_record_num,
+	vol_record_num,
+	hold_json_data
+from 
+	hold_data as hd
+```
+
+
 # Resolve a bib number from a hold 
 
 Find the bib id regardless of what type of hold it is. (e.g. item-level, volume-level, bib-level)
