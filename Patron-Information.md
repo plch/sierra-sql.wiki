@@ -1,3 +1,24 @@
+# Find counts of distinct patrons with checkouts by branch
+
+```sql
+select 
+	bn."name" as branch_name,
+	count(distinct ct.patron_record_id) as count_distinct_patrons
+from 
+	sierra_view.circ_trans as ct 
+	join sierra_view.statistic_group as sg on sg.code_num = ct.stat_group_code_num 
+	join sierra_view."location" as l on l.code = sg.location_code 
+	join sierra_view.branch as b on b.code_num = l.branch_code_num 
+	join sierra_view.branch_name bn on bn.branch_id = b.id 
+where 
+	ct.op_code = 'o' -- checkouts
+	and ct.ptype_code::INTEGER < 196
+group by 
+	branch_name
+order by 
+	count_distinct_patrons desc
+```
+
 # find counts of patrons created within the last year (2023-01-20)
 
 ```sql
