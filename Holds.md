@@ -1,3 +1,75 @@
+# Generate hold_removed data
+
+```sql
+select
+extract(epoch from hr.removed_gmt)::INTEGER as removed_ts_utc,
+extract(epoch from hr.placed_gmt)::INTEGER as placed_ts_utc,
+extract(epoch from hr.on_holdshelf_gmt)::INTEGER as on_holdshelf_ts_utc,
+extract(epoch from hr.expires_gmt)::INTEGER as expires_ts_utc,
+extract(epoch from hr.expire_holdshelf_gmt)::INTEGER as expires_holdshelf_ts_utc,
+case hr.status
+	when '0' then 'On hold'
+	when 'b' then 'Bib hold ready for pickup'
+	when 'j' then 'Volume hold ready for pickup'
+	when 'i' then 'Item hold ready for pickup'
+	when 't' then 'Bib, item, or volume in transit to pickup location'
+	else hr.status
+end as hold_status,
+case hr.holdshelf_status
+	when '!' then 'ON HOLDSHELF'
+    when 'm' then 'MISSING'
+    when '-' then 'AVAILABLE'
+    when 'p' then 'PICKED UP'
+    when 'c' then 'CANCELLED'
+    else hr.holdshelf_status
+end as holdshelf_status,
+rmb.record_num as bib_record_num,
+rmb.campus_code as bib_record_campus_code,
+rmp.record_num as patron_record_num,
+rmp.campus_code as patron_campus_code,
+rmb.record_num as bib_record_num,
+rmb.campus_code as bib_campus_code,
+rmi.record_num as item_record_num,
+rmv.record_num as vol_record_num,
+hr.is_frozen,
+hr.delay_days,
+hr.location_code,
+hr.is_ir,
+hr.pickup_location_code,
+hr.note,
+hr.ir_pickup_location_code,
+hr.ir_print_name,
+hr.ir_delivery_stop_name,
+hr.is_ir_converted_request,
+hr.patron_records_display_order,
+hr.records_display_order,
+hr.removed_by_user,
+hr.removed_by_process,
+hr.removed_by_program
+from 
+sierra_view.hold_removed as hr 
+left outer join sierra_view.bib_record_item_record_link as brirl on
+	brirl.item_record_id = hr.record_id 
+left outer join sierra_view.bib_record_volume_record_link as brvrl on
+	brvrl.volume_record_id = hr.record_id
+-- we can use a join here, because we require a bib_record in our output
+join sierra_view.record_metadata as rmb on 
+	-- bib_record is found by either one of the top two joins returning 
+	-- non-NULL values, otherwise the hr.record_id is the bib record number
+	rmb.id = coalesce(
+		brirl.bib_record_id,  -- the record in hold_removed is an item 
+		brvrl.bib_record_id,  -- the record in hold_removed is a volume
+		hr.record_id          -- the record in hold_removed is a bib
+	)
+join sierra_view.record_metadata as rmp on
+	rmp.id = hr.patron_record_id
+left outer join sierra_view.record_metadata as rmi on
+	rmi.id = brirl.item_record_id
+left outer join sierra_view.record_metadata as rmv on
+	rmv.id = brvrl.volume_record_id
+```
+
+
 # Generate JSON data for hold data
 
 ```sql
