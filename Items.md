@@ -1,3 +1,51 @@
+# Find duplicate item barcodes in the system
+```sql
+with dupe_barcode as (
+	select
+		v.field_content as barcode,
+		date(max(rm.creation_date_gmt)) as latest_create_date
+	from 
+		sierra_view.varfield as v
+		join sierra_view.record_metadata rm  on (
+			rm.id = v.record_id
+	        and rm.record_type_code = 'i'
+	        and rm.campus_code = ''
+		)
+	where 
+		v.varfield_type_code = 'b'  -- barcode
+	group by 
+		v.field_content
+	having
+		count(v.field_content) > 1
+)
+select
+--barcode	num_occurrences	item_record_num	icode1	itype_code_num	title	item_created	item_updated	
+	dense_rank() over (order by db.latest_create_date desc, db.barcode) as barcode_group_num,
+	db.barcode,
+	rmi.record_type_code || rmi.record_num || 'a' as item_record_num,
+	ir.icode1,
+	ir.itype_code_num,
+	brp.best_title as title, 
+	date(rmi.creation_date_gmt) item_created,
+	date(rmi.record_last_updated_gmt) as item_updated 
+from
+	dupe_barcode as db
+	join sierra_view.phrase_entry as pe on (
+		pe.index_tag || pe.index_entry  = 'b' || db.barcode
+	)
+	left outer join sierra_view.item_record as ir on 
+		ir.record_id = pe.record_id
+	left outer join sierra_view.record_metadata rmi on
+		rmi.id = ir.record_id
+	left outer join sierra_view.bib_record_item_record_link as brirl on
+		brirl.item_record_id = ir.record_id 
+	left outer join sierra_view.bib_record_property as brp on
+		brp.bib_record_id = brirl.bib_record_id 
+order by
+	db.latest_create_date desc,
+	db.barcode
+```
+
 # Finding unique items at a specific branch across the entire system
 ```sql
 # this is a work in progress, but should get general enough data
