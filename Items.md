@@ -46,6 +46,33 @@ order by
 	db.barcode
 ```
 
+output example:
+
+|barcode_group_num|barcode|item_record_num|icode1|itype_code_num|title|item_created|item_updated|
+|-----------------|-------|---------------|------|--------------|-----|------------|------------|
+|1|0989897357020|i12201355a|0|46|Dictionaium britannicum : or, A more compleat universal etymological English dictionary than any extant. Containing not only the words, and their explication; but their etymologies. Also explaining hard and technical words.  Illustrated with near five hundred cuts. Likewise a collection and explanation of words and phrases us'd in our antient charters, statutes, writs. Also the theogony, theology, and mythology of the Egyptians, Greek, Romans, etc. To which is addes, a collection of proper names of persons and places in Great Britain.|2023-09-20|2023-09-20|
+|1|0989897357020|i2360989a|0|46|Dictionarium Britannicum : or a more compleat universal etymological English dictionary than any extant. Containing not only the words, and their explication; but their etymologies ... Also explaining hard and technical words ... Illustrated with near five hundred cuts ... Likewise a collection and explanation of words and phrases us'd in our antient charters, statutes, writs ... Also the ... mythology of the Egyptians, Greeks, Romans, etc. ... To which is added, a collection of proper names of persons and places in Great-Britain ... |2012-06-28|2019-04-03|
+|2|0984494757011|i2963339a|0|46|Merchant vessels of the United States.|2012-06-29|2019-04-03|
+|2|0984494757011|i12153929a|0|46|Merchant vessels of the United States.|2023-08-08|2023-08-08|
+|3|2nanf|i11769400a|0|0|Beyond the darkness : a gentle guide for living with grief & thriving after loss|2022-08-23|2023-03-03|
+|3|2nanf|i11650937a|0|0|The dark queens : the bloody rivalry that forged the medieval world|2022-05-13|2023-11-01|
+|3|2nanf|i11670486a|0|0|Adriatic : a concert of civilizations at the end of the modern age|2022-05-31|2023-10-22|
+|3|2nanf|i11706056a|0|0|Black boy smile : a memoir in moments|2022-06-29|2023-05-15|
+|3|2nanf|i11648748a|0|0|When a child dies : a hopeful healing guide for surviving the loss of a child|2022-05-12|2023-02-24|
+|3|2nanf|i11673202a|0|0|Fly girl : a memoir|2022-06-02|2023-07-05|
+|3|2nanf|i11669292a|0|0|The premonitions bureau : a true account of death foretold|2022-05-31|2023-05-22|
+|3|2nanf|i11778500a|0|0|50 philosophy classics : your shortcut to the most important ideas on being, truth, and meaning|2022-09-01|2023-11-01|
+|3|2nanf|i11808412a|0|0|Prisoners of the castle : an epic story of survival and escape from Colditz, the Nazis' fortress prison|2022-09-23|2023-09-11|
+|3|2nanf|i11667061a|0|0|Damn Lucky : one man's courage during the bloodiest military campaign in aviation history|2022-05-26|2023-02-20|
+|3|2nanf|i11663224a|0|0|The world according to color : a cultural history|2022-05-24|2023-11-09|
+|3|2nanf|i11821306a|0|0|The pain we carry : healing from complex PTSD for people of color : reclaiming wholeness despite the burdens of systemic, intergenerational, and attachment trauma|2022-10-03|2023-10-03|
+|3|2nanf|i11622266a|0|0|Teaching kids to read : embracing guided reading in primary school classrooms|2022-04-21|2023-07-25|
+|3|2nanf|i11729562a|0|0|Rickey : the life and legend of an American original|2022-07-22|2023-02-20|
+|3|2nanf|i11623795a|0|0|Accessible vacations : an insider's guide to 10 national parks|2022-04-22|2023-10-20|
+|3|2nanf|i11625503a|0|0|Living untethered : beyond the human predicament|2022-04-25|2023-11-05|
+|3|2nanf|i11627556a|0|0|The worth of water : our story of chasing solutions to the world's greatest challenge|2022-04-26|2023-02-20|
+
+
 # Finding unique items at a specific branch across the entire system
 ```sql
 # this is a work in progress, but should get general enough data
