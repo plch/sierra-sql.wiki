@@ -1,3 +1,28 @@
+# Non-Expired Cardholders
+
+```sql
+SELECT
+	pr.ptype_code as ptype_code,
+	ppn.description as ptype_description, 
+	count(*) as count_patrons	
+FROM
+	sierra_view.record_metadata as rm 
+	JOIN sierra_view.patron_record pr on (
+		pr.record_id = rm.id
+		and pr.ptype_code <= 51
+	)
+	JOIN sierra_view.ptype_property as pp on pp.value = pr.ptype_code 
+	JOIN sierra_view.ptype_property_name as ppn on ppn.ptype_id = pp.id  
+WHERE 
+	rm.record_type_code = 'p'
+	and rm.campus_code = ''
+	and date(pr.expiration_date_gmt) > '2024-01-01' -- non-expired
+GROUP BY 
+	1,2
+ORDER BY
+	3 desc
+```
+
 # Find counts of distinct patrons with checkouts by branch
 
 ```sql
