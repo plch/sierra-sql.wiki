@@ -1,3 +1,81 @@
+# Finding unique items at a specific branch across the entire system (REDUX)
+
+```sql
+with all_branches as (
+    select
+        rm.id as bib_record_id,
+        bn.name as branch_name
+    from
+        sierra_db.sierra_view.record_metadata rm
+        join sierra_db.sierra_view.bib_record_item_record_link brirl on brirl.bib_record_id = rm.id
+        join sierra_db.sierra_view.item_record ir on (
+            ir.record_id = brirl.item_record_id
+            and ir.item_status_code in (
+                -- consider these status codes to be "active"
+                '-', '!', 'b', 'p', '(', '@', ')', '_', '=', '+', 't'
+            )
+        )
+        join sierra_db.sierra_view."location" l on l.code = ir.location_code
+        join sierra_db.sierra_view.branch b on b.code_num = l.branch_code_num
+        join sierra_db.sierra_view.branch_name bn on bn.branch_id = b.id
+    where
+        rm.record_type_code = 'b'
+        and rm.campus_code = ''
+    group by
+        rm.id, bn.name
+),
+branch_counts as (
+    select
+        bib_record_id,
+        count(distinct branch_name) as branch_count
+    from
+        all_branches
+    group by
+        bib_record_id
+),
+exclusive_titles as (
+    select
+        ab.bib_record_id,
+        ab.branch_name
+    from
+        all_branches ab
+        join branch_counts bc on ab.bib_record_id = bc.bib_record_id
+    where
+        bc.branch_count = 1
+)
+select
+    -- exclusive_titles.bib_record_id,
+    branch_name,
+    rmb.record_num as bib_record_num,
+    rmi.record_num as item_record_num,
+    ir.location_code,
+    ir.last_checkout_gmt, 
+    upper( irp.call_number_norm) as call_number,
+    irp.barcode 
+from
+    exclusive_titles
+    join sierra_db.sierra_view.bib_record_item_record_link brirl on brirl.bib_record_id = exclusive_titles.bib_record_id
+    join sierra_db.sierra_view.item_record ir on (
+        ir.record_id = brirl.item_record_id
+        and ir.item_status_code in (
+            -- consider these status codes to be "active"
+            '-', '!', 'b', 'p', '(', '@', ')', '_', '=', '+', 't'
+        )
+    )
+    join sierra_db.sierra_view.item_record_property irp on irp.item_record_id = ir.record_id
+    join sierra_db.sierra_view.record_metadata rmb on rmb.id = exclusive_titles.bib_record_id
+    join sierra_db.sierra_view.record_metadata rmi on rmi.id = ir.record_id 
+where
+    branch_name = '{}'
+order by
+    location_code,
+    call_number_norm,
+    last_checkout_gmt
+```
+
+[https://gist.github.com/rayvoelker/9f72b85109e1990462e6d07df439cf07](https://gist.github.com/rayvoelker/9f72b85109e1990462e6d07df439cf07)
+
+
 # Find duplicate item barcodes in the system
 ```sql
 with dupe_barcode as (
